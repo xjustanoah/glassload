@@ -1,0 +1,38 @@
+[package]
+name = "glassload-core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[dependencies]
+anyhow = "1"
+dirs = "6"
+parking_lot = "0.12"
+percent-encoding = "2"
+rand = "0.10"
+# native-tls nutzt unter Windows das eingebaute SChannel. Ohne ALPN bleibt es bei
+# HTTP/1.1, damit jedes Segment wirklich eine eigene Verbindung bekommt.
+reqwest = { version = "0.13", default-features = false, features = ["native-tls-no-alpn", "stream", "system-proxy"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.10"
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync", "fs"] }
+tokio-util = "0.7"
+trash = "5"
+url = "2"
+
+librqbit = { version = "9.1", default-features = false }
+# librqbit braucht eine SHA1-Implementierung; diese hier nutzt die Windows-Krypto-API.
+librqbit-core = { version = "9.1", default-features = false, features = ["sha1-crypto-hash"] }
+librqbit-sha1-wrapper = { version = "9.1", default-features = false, features = ["sha1-crypto-hash"] }
+
+[target.'cfg(windows)'.dependencies]
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl"] }
+winreg = "0.56"
+
+[dev-dependencies]
+tokio = { version = "1", features = ["full"] }
+serde_json = "1"

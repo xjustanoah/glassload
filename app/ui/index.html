@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>GlassLoad</title>
+<link rel="stylesheet" href="style.css">
+<script src="app.js" defer></script>
+</head>
+<body>
+<svg hidden>
+  <symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 20 20"><path d="M7 5v10M13 5v10"/></symbol>
+  <symbol id="i-play" viewBox="0 0 20 20"><path d="M6.5 4.5v11l9-5.5z"/></symbol>
+  <symbol id="i-retry" viewBox="0 0 20 20"><path d="M15.5 10a5.5 5.5 0 1 1-1.7-4M14.5 2.8V6.3H11"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 20 20"><path d="M2.8 5.5v9.2h14.4V7H9.6L8 5.5z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol>
+  <symbol id="i-search" viewBox="0 0 20 20"><circle cx="8.8" cy="8.8" r="4.8"/><path d="M12.4 12.4L16.5 16.5"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 20 20"><path d="M3 6h8M15 6h2M3 14h2M9 14h8"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></symbol>
+  <symbol id="i-link" viewBox="0 0 20 20"><path d="M8.5 11.5a3 3 0 0 0 4.2 0l2.8-2.8a3 3 0 0 0-4.2-4.2L10 5.8M11.5 8.5a3 3 0 0 0-4.2 0l-2.8 2.8a3 3 0 0 0 4.2 4.2L10 14.2"/></symbol>
+  <symbol id="i-all" viewBox="0 0 20 20"><path d="M10 3v9M6.3 8.5L10 12.2l3.7-3.7M4 16.5h12"/></symbol>
+  <symbol id="i-active" viewBox="0 0 20 20"><path d="M3 10h3l2-5 4 10 2-5h3"/></symbol>
+  <symbol id="i-done" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></symbol>
+  <symbol id="i-open" viewBox="0 0 20 20"><path d="M11.5 3.5h5v5M16.3 3.7L9.5 10.5M8.5 5H4v11h11v-4.5"/></symbol>
+  <symbol id="i-video" viewBox="0 0 20 20"><path d="M3 5h14v10H3zM8.5 7.8v4.4l3.6-2.2z"/></symbol>
+  <symbol id="i-audio" viewBox="0 0 20 20"><path d="M8 14.2V4.8l7-1.3v9.2"/><circle cx="6" cy="14.2" r="2"/><circle cx="13" cy="12.7" r="2"/></symbol>
+  <symbol id="i-image" viewBox="0 0 20 20"><path d="M3 4h14v12H3zM3 13.5l4-4 3.5 3.5 2-2 4.5 4"/><circle cx="12.8" cy="7.7" r="1.2"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 20 20"><path d="M5 2.8h6.5L15 6.3v10.9H5zM7.5 9h5M7.5 12h5"/></symbol>
+  <symbol id="i-app" viewBox="0 0 20 20"><path d="M3 4h14v12H3zM3 7.5h14M5.5 5.8h.01"/></symbol>
+  <symbol id="i-zip" viewBox="0 0 20 20"><path d="M3.5 7h13v9.5h-13zM2.8 3.5h14.4V7H2.8zM8 10h4"/></symbol>
+  <symbol id="i-torrent" viewBox="0 0 20 20"><circle cx="10" cy="4.6" r="2"/><circle cx="4.6" cy="14.4" r="2"/><circle cx="15.4" cy="14.4" r="2"/><path d="M9 6.4l-3.4 6.2M11 6.4l3.4 6.2M6.6 14.4h6.8"/></symbol>
+  <symbol id="i-file" viewBox="0 0 20 20"><path d="M5 2.8h6.5L15 6.3v10.9H5zM11.5 2.8v3.5H15"/></symbol>
+</svg>
+
+<div class="shell">
+  <aside class="side">
+    <div class="brand" data-tauri-drag-region>GlassLoad</div>
+    <nav id="filters" aria-label="Ansicht"></nav>
+    <div class="side-end">
+      <button class="nav" id="ext"><svg><use href="#i-link"/></svg><span id="ext-text">Browser verbinden</span></button>
+      <button class="nav" id="open-settings"><svg><use href="#i-gear"/></svg><span>Einstellungen</span></button>
+    </div>
+  </aside>
+
+  <main>
+    <header data-tauri-drag-region>
+      <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Suchen" aria-label="Downloads durchsuchen"></label>
+      <div class="drag" data-tauri-drag-region></div>
+      <div class="win">
+        <button id="w-min" aria-label="Minimieren"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+        <button id="w-max" aria-label="Maximieren"><svg viewBox="0 0 10 10"><path d="M.5.5h9v9h-9z"/></svg></button>
+        <button id="w-close" aria-label="Schließen (läuft im Infobereich weiter)" title="Schließen (läuft im Infobereich weiter)"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
+      </div>
+    </header>
+
+    <section class="sheet">
+      <div class="bar">
+        <button class="primary" id="new"><svg><use href="#i-plus"/></svg>Neuer Download</button>
+        <button class="ghost" id="resume-all"><svg><use href="#i-play"/></svg>Alle fortsetzen</button>
+        <button class="ghost" id="pause-all"><svg><use href="#i-pause"/></svg>Alle anhalten</button>
+        <button class="ghost end" id="clear-done">Fertige ausblenden</button>
+      </div>
+      <ul id="list" aria-label="Downloads"></ul>
+      <div id="empty" hidden>
+        <svg><use href="#i-all"/></svg>
+        <h2 id="empty-title"></h2>
+        <p id="empty-text"></p>
+      </div>
+      <footer>
+        <span id="foot-speed"></span>
+        <span id="foot-active"></span>
+        <button class="ghost small end" id="foot-limit"></button>
+      </footer>
+    </section>
+  </main>
+</div>
+
+<div id="menu" role="menu" hidden></div>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="drop" hidden><p>Torrent-Datei hier ablegen</p></div>
+
+<dialog id="dlg-add">
+  <form method="dialog">
+    <h2>Neuer Download</h2>
+    <label class="field">Links, einer pro Zeile
+      <textarea id="add-urls" rows="4" spellcheck="false" placeholder="https://…  oder  magnet:?…"></textarea></label>
+    <div class="field">Speichern in
+      <div class="pair"><input id="add-dir" type="text" spellcheck="false" aria-label="Zielordner"><button type="button" id="add-pick">Auswählen …</button></div></div>
+    <p class="error" id="add-error" hidden></p>
+    <div class="actions">
+      <button type="button" id="add-torrent">Torrent-Datei öffnen …</button><span class="grow"></span>
+      <button type="button" data-close>Abbrechen</button>
+      <button class="primary" id="add-ok">Herunterladen</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlg-remove">
+  <form method="dialog">
+    <h2>Download entfernen</h2>
+    <p id="rm-text"></p>
+    <label class="check" id="rm-file-row"><input type="checkbox" id="rm-file">Auch die Datei in den Papierkorb legen</label>
+    <div class="actions"><span class="grow"></span>
+      <button type="button" data-close>Abbrechen</button>
+      <button class="danger" id="rm-ok">Entfernen</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-settings">
+  <form method="dialog">
+    <h2>Einstellungen</h2>
+    <fieldset><legend>Aussehen</legend>
+      <div class="themes" id="themes" role="radiogroup" aria-label="Design">
+        <label><input type="radio" name="theme" value="glass"><i class="t-glass"></i>Glas</label>
+        <label><input type="radio" name="theme" value="dark"><i class="t-dark"></i>Dunkel</label>
+        <label><input type="radio" name="theme" value="light"><i class="t-light"></i>Hell</label>
+        <label><input type="radio" name="theme" value="system"><i class="t-system"></i>Wie Windows</label>
+      </div>
+      <label class="row" id="glass-row">Durchsichtigkeit <input type="range" id="s-glass" min="0" max="100"></label>
+      <label class="row">Akzentfarbe <input type="color" id="s-accent"></label>
+    </fieldset>
+    <fieldset><legend>Downloads</legend>
+      <div class="field">Zielordner
+        <div class="pair"><input id="s-dir" type="text" spellcheck="false" aria-label="Zielordner"><button type="button" id="s-pick">Auswählen …</button></div></div>
+      <label class="row">Gleichzeitige Downloads <input type="number" id="s-active" min="1" max="20"></label>
+      <label class="row">Verbindungen pro Download <input type="number" id="s-conns" min="1" max="32"></label>
+      <label class="row">Tempolimit in MB/s (0 = aus) <input type="number" id="s-limit" min="0" step="0.1"></label>
+      <label class="row">Upload-Limit für Torrents in MB/s (0 = aus) <input type="number" id="s-up" min="0" step="0.1"></label>
+      <label class="check"><input type="checkbox" id="s-show">Fenster zeigen, wenn der Browser einen Download übergibt</label>
+    </fieldset>
+    <p class="error" id="s-error" hidden></p>
+    <div class="actions"><span class="grow"></span>
+      <button type="button" id="s-cancel">Abbrechen</button><button class="primary" id="s-ok">Speichern</button></div>
+  </form>
+</dialog>
+
+<dialog id="dlg-ext">
+  <form method="dialog">
+    <h2>Browser verbinden</h2>
+    <p>Die Erweiterung läuft in Brave, Edge und Chrome. Sie liegt schon auf deinem PC und muss nur einmal geladen werden.</p>
+    <ol>
+      <li>Öffne im Browser die Seite <code>brave://extensions</code> (Edge: <code>edge://extensions</code>).</li>
+      <li>Schalte dort den <b>Entwicklermodus</b> ein.</li>
+      <li>Klicke auf <b>Entpackte Erweiterung laden</b> und wähle diesen Ordner:</li>
+    </ol>
+    <div class="pair"><input id="ext-path" type="text" readonly aria-label="Ordner der Erweiterung"><button type="button" id="ext-open" autofocus>Ordner öffnen</button></div>
+    <p class="hint">Schalte die Erweiterung vom Free Download Manager aus, sonst streiten sich beide um jeden Download.</p>
+    <div class="actions"><span class="grow"></span><button class="primary">Fertig</button></div>
+  </form>
+</dialog>
+</body>
+</html>

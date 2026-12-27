@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "GlassLoad",
+  "version": "0.1.0",
+  "description": "Übergibt Downloads an den GlassLoad Download-Manager.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAh6DSJ/AE98KwybLSgZJIlOzrelgF0ZJjjVk/UdD9ZqCwWgiMlLDxCujumM7sN0QjDY+1XU7xqFLQ+2ZhhCrpkHjgRAqCzilnjL8DNKmyII2espotKHFPQlq7YjNE267fRlLfxKiNamfMM0xfSTXvEJlwYOr6JlcpR/WgB3+Fk0LYJ4738gihGuKIG8y0BTHY1QngZn4yjLye39y0ziryOamOp8Hs5XEuh7UqDazezMgrCsAQlYwaY3tDIPjrARkwL1ilC9Xudyc4dLSrWdp9l0AOuiFpeGnVIUC6qUz0ecKCQCSSuCBvBgFzbls8J2155wbG3gtx+HNoIkRemLfWHwIDAQAB",
+  "minimum_chrome_version": "116",
+  "permissions": ["downloads", "cookies", "contextMenus", "nativeMessaging", "storage"],
+  "host_permissions": ["<all_urls>"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [{ "matches": ["<all_urls>"], "js": ["magnet.js"], "run_at": "document_start", "all_frames": true }],
+  "action": { "default_popup": "popup.html", "default_title": "GlassLoad" },
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" }
+}

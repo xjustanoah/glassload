@@ -1,0 +1,46 @@
+# Tests and builds the app and attaches it to a GitHub release when a version tag is pushed.
+# The tag must match the version in Cargo.toml:
+#   git tag v0.1.0
+#   git push origin v0.1.0
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Check version
+        shell: bash
+        run: |
+          version=$(sed -n 's/^version = "\(.*\)"/\1/p' Cargo.toml | head -1)
+          extension=$(jq -r .version extension/manifest.json)
+          if [ "$TAG" != "v$version" ] || [ "$TAG" != "v$extension" ]; then
+            echo "::error::Tag $TAG, Cargo.toml $version and extension $extension do not match"
+            exit 1
+          fi
+      - name: Test
+        run: cargo test --locked --workspace
+      - name: Build
+        run: cargo build --locked --release
+      - name: Package
+        shell: bash
+        run: |
+          mkdir out
+          cp target/release/glassload.exe out/GlassLoad.exe
+          cd out && sha256sum GlassLoad.exe > SHA256SUMS.txt
+      - name: Publish
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$TAG" out/GlassLoad.exe out/SHA256SUMS.txt --verify-tag --title "GlassLoad $TAG" --generate-notes

@@ -1,0 +1,20 @@
+name: Bug report / Fehler melden
+description: Something does not work / Etwas funktioniert nicht
+labels: [bug]
+body:
+  - type: textarea
+    attributes:
+      label: What happens, and what did you expect? / Was passiert, und was hast du erwartet?
+      description: Do not post private links, cookies or passwords. / Bitte keine privaten Links, Cookies oder Passwörter.
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: GlassLoad version
+      placeholder: 0.1.0
+    validations:
+      required: true
+  - type: input
+    attributes:
+      label: Windows version and browser / Windows-Version und Browser
+      placeholder: Windows 11 24H2, Brave

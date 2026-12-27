@@ -1,0 +1,28 @@
+# Build output
+/target/
+/dist/
+/app/gen/
+*.exe
+*.dll
+*.pdb
+
+# Extension packages and their signing keys
+*.crx
+*.pem
+
+# Unfinished downloads and local app data
+*.gldpart
+/data/
+ipc.json
+
+# Secrets
+.env
+.env.*
+
+# Editors and system files
+.idea/
+.vscode/
+*.swp
+Thumbs.db
+Desktop.ini
+.DS_Store
