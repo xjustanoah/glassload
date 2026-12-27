@@ -1,10 +1,11 @@
 <!doctype html>
-<html lang="de" data-theme="dark">
+<html data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>GlassLoad</title>
 <link rel="stylesheet" href="style.css">
+<script src="texts.js" defer></script>
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -35,30 +36,30 @@
 <div class="shell">
   <aside class="side">
     <div class="brand" data-tauri-drag-region>GlassLoad</div>
-    <nav id="filters" aria-label="Ansicht"></nav>
+    <nav id="filters" data-t-label="view"></nav>
     <div class="side-end">
-      <button class="nav" id="ext"><svg><use href="#i-link"/></svg><span id="ext-text">Browser verbinden</span></button>
-      <button class="nav" id="open-settings"><svg><use href="#i-gear"/></svg><span>Einstellungen</span></button>
+      <button class="nav" id="ext"><svg><use href="#i-link"/></svg><span id="ext-text"></span></button>
+      <button class="nav" id="open-settings"><svg><use href="#i-gear"/></svg><span data-t="settings"></span></button>
     </div>
   </aside>
 
   <main>
     <header data-tauri-drag-region>
-      <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" placeholder="Suchen" aria-label="Downloads durchsuchen"></label>
+      <label class="search"><svg><use href="#i-search"/></svg><input id="search" type="search" data-t-placeholder="search" data-t-label="searchDownloads"></label>
       <div class="drag" data-tauri-drag-region></div>
       <div class="win">
-        <button id="w-min" aria-label="Minimieren"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
-        <button id="w-max" aria-label="Maximieren"><svg viewBox="0 0 10 10"><path d="M.5.5h9v9h-9z"/></svg></button>
-        <button id="w-close" aria-label="Schließen (läuft im Infobereich weiter)" title="Schließen (läuft im Infobereich weiter)"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
+        <button id="w-min" data-t-label="minimize"><svg viewBox="0 0 10 10"><path d="M0 5.5h10"/></svg></button>
+        <button id="w-max" data-t-label="maximize"><svg viewBox="0 0 10 10"><path d="M.5.5h9v9h-9z"/></svg></button>
+        <button id="w-close" data-t-label="close" data-t-title="close"><svg viewBox="0 0 10 10"><path d="M0 0l10 10M10 0L0 10"/></svg></button>
       </div>
     </header>
 
     <section class="sheet">
       <div class="bar">
-        <button class="primary" id="new"><svg><use href="#i-plus"/></svg>Neuer Download</button>
-        <button class="ghost" id="resume-all"><svg><use href="#i-play"/></svg>Alle fortsetzen</button>
-        <button class="ghost" id="pause-all"><svg><use href="#i-pause"/></svg>Alle anhalten</button>
-        <button class="ghost end" id="clear-done">Fertige ausblenden</button>
+        <button class="primary" id="new"><svg><use href="#i-plus"/></svg><span data-t="newDownload"></span></button>
+        <button class="ghost" id="resume-all"><svg><use href="#i-play"/></svg><span data-t="resumeAll"></span></button>
+        <button class="ghost" id="pause-all"><svg><use href="#i-pause"/></svg><span data-t="pauseAll"></span></button>
+        <button class="ghost end" id="clear-done" data-t="hideDone"></button>
       </div>
       <ul id="list" aria-label="Downloads"></ul>
       <div id="empty" hidden>
@@ -77,75 +78,77 @@
 
 <div id="menu" role="menu" hidden></div>
 <div id="toasts" role="status" aria-live="polite"></div>
-<div id="drop" hidden><p>Torrent-Datei hier ablegen</p></div>
+<div id="drop" hidden><p data-t="dropHere"></p></div>
 
 <dialog id="dlg-add">
   <form method="dialog">
-    <h2>Neuer Download</h2>
-    <label class="field">Links, einer pro Zeile
-      <textarea id="add-urls" rows="4" spellcheck="false" placeholder="https://…  oder  magnet:?…"></textarea></label>
-    <div class="field">Speichern in
-      <div class="pair"><input id="add-dir" type="text" spellcheck="false" aria-label="Zielordner"><button type="button" id="add-pick">Auswählen …</button></div></div>
+    <h2 data-t="newDownload"></h2>
+    <label class="field"><span data-t="links"></span>
+      <textarea id="add-urls" rows="4" spellcheck="false" data-t-placeholder="linksHint"></textarea></label>
+    <div class="field"><span data-t="saveIn"></span>
+      <div class="pair"><input id="add-dir" type="text" spellcheck="false" data-t-label="folder"><button type="button" id="add-pick" data-t="pick"></button></div></div>
     <p class="error" id="add-error" hidden></p>
     <div class="actions">
-      <button type="button" id="add-torrent">Torrent-Datei öffnen …</button><span class="grow"></span>
-      <button type="button" data-close>Abbrechen</button>
-      <button class="primary" id="add-ok">Herunterladen</button>
+      <button type="button" id="add-torrent" data-t="openTorrent"></button><span class="grow"></span>
+      <button type="button" data-close data-t="cancel"></button>
+      <button class="primary" id="add-ok" data-t="download"></button>
     </div>
   </form>
 </dialog>
 
 <dialog id="dlg-remove">
   <form method="dialog">
-    <h2>Download entfernen</h2>
+    <h2 data-t="removeDownload"></h2>
     <p id="rm-text"></p>
-    <label class="check" id="rm-file-row"><input type="checkbox" id="rm-file">Auch die Datei in den Papierkorb legen</label>
+    <label class="check" id="rm-file-row"><input type="checkbox" id="rm-file"><span data-t="alsoTrash"></span></label>
     <div class="actions"><span class="grow"></span>
-      <button type="button" data-close>Abbrechen</button>
-      <button class="danger" id="rm-ok">Entfernen</button></div>
+      <button type="button" data-close data-t="cancel"></button>
+      <button class="danger" id="rm-ok" data-t="remove"></button></div>
   </form>
 </dialog>
 
 <dialog id="dlg-settings">
   <form method="dialog">
-    <h2>Einstellungen</h2>
-    <fieldset><legend>Aussehen</legend>
-      <div class="themes" id="themes" role="radiogroup" aria-label="Design">
-        <label><input type="radio" name="theme" value="glass"><i class="t-glass"></i>Glas</label>
-        <label><input type="radio" name="theme" value="dark"><i class="t-dark"></i>Dunkel</label>
-        <label><input type="radio" name="theme" value="light"><i class="t-light"></i>Hell</label>
-        <label><input type="radio" name="theme" value="system"><i class="t-system"></i>Wie Windows</label>
+    <h2 data-t="settings"></h2>
+    <fieldset><legend data-t="look"></legend>
+      <div class="themes" id="themes" role="radiogroup" data-t-label="theme">
+        <label><input type="radio" name="theme" value="glass"><i class="t-glass"></i><span data-t="glass"></span></label>
+        <label><input type="radio" name="theme" value="dark"><i class="t-dark"></i><span data-t="dark"></span></label>
+        <label><input type="radio" name="theme" value="light"><i class="t-light"></i><span data-t="light"></span></label>
+        <label><input type="radio" name="theme" value="system"><i class="t-system"></i><span data-t="likeWindows"></span></label>
       </div>
-      <label class="row" id="glass-row">Durchsichtigkeit <input type="range" id="s-glass" min="0" max="100"></label>
-      <label class="row">Akzentfarbe <input type="color" id="s-accent"></label>
+      <label class="row" id="glass-row"><span data-t="transparency"></span> <input type="range" id="s-glass" min="0" max="100"></label>
+      <label class="row"><span data-t="accent"></span> <input type="color" id="s-accent"></label>
+      <label class="row"><span data-t="language"></span> <select id="s-lang">
+        <option value="system" data-t="likeWindows"></option><option value="de" lang="de">Deutsch</option><option value="en" lang="en">English</option></select></label>
     </fieldset>
     <fieldset><legend>Downloads</legend>
-      <div class="field">Zielordner
-        <div class="pair"><input id="s-dir" type="text" spellcheck="false" aria-label="Zielordner"><button type="button" id="s-pick">Auswählen …</button></div></div>
-      <label class="row">Gleichzeitige Downloads <input type="number" id="s-active" min="1" max="20"></label>
-      <label class="row">Verbindungen pro Download <input type="number" id="s-conns" min="1" max="32"></label>
-      <label class="row">Tempolimit in MB/s (0 = aus) <input type="number" id="s-limit" min="0" step="0.1"></label>
-      <label class="row">Upload-Limit für Torrents in MB/s (0 = aus) <input type="number" id="s-up" min="0" step="0.1"></label>
-      <label class="check"><input type="checkbox" id="s-show">Fenster zeigen, wenn der Browser einen Download übergibt</label>
+      <div class="field"><span data-t="folder"></span>
+        <div class="pair"><input id="s-dir" type="text" spellcheck="false" data-t-label="folder"><button type="button" id="s-pick" data-t="pick"></button></div></div>
+      <label class="row"><span data-t="atOnce"></span> <input type="number" id="s-active" min="1" max="20"></label>
+      <label class="row"><span data-t="conns"></span> <input type="number" id="s-conns" min="1" max="32"></label>
+      <label class="row"><span data-t="limit"></span> <input type="number" id="s-limit" min="0" step="0.1"></label>
+      <label class="row"><span data-t="upLimit"></span> <input type="number" id="s-up" min="0" step="0.1"></label>
+      <label class="check"><input type="checkbox" id="s-show"><span data-t="showOnAdd"></span></label>
     </fieldset>
     <p class="error" id="s-error" hidden></p>
     <div class="actions"><span class="grow"></span>
-      <button type="button" id="s-cancel">Abbrechen</button><button class="primary" id="s-ok">Speichern</button></div>
+      <button type="button" id="s-cancel" data-t="cancel"></button><button class="primary" id="s-ok" data-t="save"></button></div>
   </form>
 </dialog>
 
 <dialog id="dlg-ext">
   <form method="dialog">
-    <h2>Browser verbinden</h2>
-    <p>Die Erweiterung läuft in Brave, Edge und Chrome. Sie liegt schon auf deinem PC und muss nur einmal geladen werden.</p>
+    <h2 data-t="connect"></h2>
+    <p data-t="extAbout"></p>
     <ol>
-      <li>Öffne im Browser die Seite <code>brave://extensions</code> (Edge: <code>edge://extensions</code>).</li>
-      <li>Schalte dort den <b>Entwicklermodus</b> ein.</li>
-      <li>Klicke auf <b>Entpackte Erweiterung laden</b> und wähle diesen Ordner:</li>
+      <li data-t-html="ext1"></li>
+      <li data-t-html="ext2"></li>
+      <li data-t-html="ext3"></li>
     </ol>
-    <div class="pair"><input id="ext-path" type="text" readonly aria-label="Ordner der Erweiterung"><button type="button" id="ext-open" autofocus>Ordner öffnen</button></div>
-    <p class="hint">Schalte die Erweiterung vom Free Download Manager aus, sonst streiten sich beide um jeden Download.</p>
-    <div class="actions"><span class="grow"></span><button class="primary">Fertig</button></div>
+    <div class="pair"><input id="ext-path" type="text" readonly data-t-label="extFolder"><button type="button" id="ext-open" autofocus data-t="openFolder"></button></div>
+    <p class="hint" data-t="extOthers"></p>
+    <div class="actions"><span class="grow"></span><button class="primary" data-t="ok"></button></div>
   </form>
 </dialog>
 </body>

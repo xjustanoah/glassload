@@ -168,8 +168,13 @@ pub fn ext_for_mime(mime: &str) -> Option<&'static str> {
 /// NTFS alles vor dem hintersten Segment erst mit Nullen füllen.
 pub fn create_part(path: &Path, len: Option<u64>) -> Result<File> {
     if let Some(dir) = path.parent() {
-        std::fs::create_dir_all(dir)
-            .with_context(|| format!("Ordner {} kann nicht angelegt werden", dir.display()))?;
+        std::fs::create_dir_all(dir).with_context(|| {
+            crate::text!(
+                "Ordner {} kann nicht angelegt werden",
+                "The folder {} cannot be created",
+                dir.display()
+            )
+        })?;
     }
     let file = File::options().create(true).truncate(true).write(true).open(path)?;
     if let Some(len) = len {

@@ -6,8 +6,29 @@ const $ = (id) => document.getElementById(id);
 
 // ---- Anzeigehilfen ----
 
-const nf = (digits) => new Intl.NumberFormat("de-DE", { maximumFractionDigits: digits, minimumFractionDigits: digits });
-const [n0, n1, n2] = [nf(0), nf(1), nf(2)];
+let lang = "en";
+let locale, n0, n1, n2;
+
+/** Text in der eingestellten Sprache; {name} wird aus `vars` ersetzt. */
+function t(key, vars = {}) {
+  return TEXTS[key][lang === "de" ? 0 : 1].replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+}
+
+function useLanguage(code) {
+  lang = code;
+  document.documentElement.lang = code;
+  // Schreibweise von Zahlen und Datum nach der Region, wenn sie zur Sprache passt.
+  locale = navigator.language.startsWith(code) ? navigator.language : code === "de" ? "de-DE" : "en-GB";
+  [n0, n1, n2] = [0, 1, 2].map((d) => new Intl.NumberFormat(locale, { maximumFractionDigits: d, minimumFractionDigits: d }));
+  for (const e of document.querySelectorAll("[data-t]")) e.textContent = t(e.dataset.t);
+  for (const e of document.querySelectorAll("[data-t-html]")) e.innerHTML = t(e.dataset.tHtml);
+  for (const e of document.querySelectorAll("[data-t-title]")) e.title = t(e.dataset.tTitle);
+  for (const e of document.querySelectorAll("[data-t-label]")) e.setAttribute("aria-label", t(e.dataset.tLabel));
+  for (const e of document.querySelectorAll("[data-t-placeholder]")) e.placeholder = t(e.dataset.tPlaceholder);
+  for (const r of rows.values()) r.li.remove();
+  rows.clear();
+  showConnection();
+}
 
 function size(bytes) {
   const units = ["B", "KB", "MB", "GB", "TB"];
@@ -18,9 +39,9 @@ function size(bytes) {
 }
 
 function duration(s) {
-  if (s >= 86400) return `${Math.floor(s / 86400)} T ${Math.floor((s % 86400) / 3600)} Std`;
-  if (s >= 3600) return `${Math.floor(s / 3600)} Std ${Math.floor((s % 3600) / 60)} Min`;
-  if (s >= 60) return `${Math.floor(s / 60)} Min ${s % 60} s`;
+  if (s >= 86400) return t("durDays", { a: Math.floor(s / 86400), b: Math.floor((s % 86400) / 3600) });
+  if (s >= 3600) return t("durHours", { a: Math.floor(s / 3600), b: Math.floor((s % 3600) / 60) });
+  if (s >= 60) return t("durMinutes", { a: Math.floor(s / 60), b: s % 60 });
   return `${s} s`;
 }
 
@@ -54,6 +75,13 @@ function el(tag, cls, text) {
   return e;
 }
 
+/** Element, dessen Text `useLanguage` einsetzt. */
+function label(tag, key) {
+  const e = el(tag);
+  e.dataset.t = key;
+  return e;
+}
+
 function toast(text, bad = false) {
   const t = el("div", bad ? "toast bad" : "toast", text);
   $("toasts").append(t);
@@ -72,13 +100,13 @@ async function call(cmd, args) {
 // ---- Ansichten ----
 
 const FILTERS = [
-  { id: "all", icon: "all", label: "Alle", test: () => true },
-  { id: "active", icon: "active", label: "Laufend", test: (i) => i.status === "running" || i.status === "queued" },
-  { id: "stopped", icon: "pause", label: "Angehalten", test: (i) => i.status === "paused" || i.status === "error" },
-  { id: "done", icon: "done", label: "Fertig", test: (i) => i.status === "done" },
-  { group: "Dateitypen" },
-  ...[["video", "Videos"], ["audio", "Musik"], ["image", "Bilder"], ["doc", "Dokumente"], ["app", "Programme"], ["zip", "Archive"], ["torrent", "Torrents"], ["file", "Sonstiges"]]
-    .map(([k, label]) => ({ id: k, icon: k, label, test: (i) => category(i) === k })),
+  { id: "all", icon: "all", test: () => true },
+  { id: "active", icon: "active", test: (i) => i.status === "running" || i.status === "queued" },
+  { id: "stopped", icon: "pause", test: (i) => i.status === "paused" || i.status === "error" },
+  { id: "done", icon: "done", test: (i) => i.status === "done" },
+  { group: "types" },
+  ...["video", "audio", "image", "doc", "app", "zip", "torrent", "file"]
+    .map((k) => ({ id: k, icon: k, test: (i) => category(i) === k })),
 ];
 
 let snap = { items: [], speed: 0, upSpeed: 0, active: 0 };
@@ -87,12 +115,12 @@ let filter = FILTERS[0];
 
 for (const f of FILTERS) {
   if (f.group) {
-    $("filters").append(el("h3", "", f.group));
+    $("filters").append(label("h3", f.group));
     continue;
   }
   const b = el("button", "nav");
   f.count = el("b");
-  b.append(icon(f.icon), el("span", "", f.label), f.count);
+  b.append(icon(f.icon), label("span", f.id), f.count);
   b.onclick = () => { filter = f; render(); };
   f.button = b;
   $("filters").append(b);
@@ -119,9 +147,9 @@ function makeRow(id) {
     acts.append(b);
     return b;
   };
-  r.toggle = button("pause", "Anhalten", () => toggle(r.it));
-  button("folder", "Im Ordner zeigen", () => call("reveal", { id }));
-  button("x", "Entfernen", () => askRemove(r.it));
+  r.toggle = button("pause", t("pause"), () => toggle(r.it));
+  button("folder", t("reveal"), () => call("reveal", { id }));
+  button("x", t("remove"), () => askRemove(r.it));
   li.append(r.kind, text, acts, r.track);
   li.ondblclick = (e) => { if (!e.target.closest("button")) primary(r.it); };
   li.oncontextmenu = (e) => { e.preventDefault(); openMenu(r.it, e.clientX, e.clientY); };
@@ -145,24 +173,24 @@ function toggle(it) {
 }
 
 function metaParts(it) {
-  const of = it.total ? `${size(it.downloaded)} von ${size(it.total)}` : size(it.downloaded);
+  const of = it.total ? t("of", { have: size(it.downloaded), total: size(it.total) }) : size(it.downloaded);
   const pct = it.total ? `${n0.format(Math.floor((it.downloaded / it.total) * 100))} %` : null;
   switch (it.status) {
     case "running": {
       if (it.phase) return [[it.phase], ...(it.downloaded ? [[of]] : [])];
       const who = it.kind === "torrent"
-        ? `${it.connections} Teilnehmer`
-        : `${it.connections} ${it.connections === 1 ? "Verbindung" : "Verbindungen"}`;
+        ? t("peers", { n: it.connections })
+        : t(it.connections === 1 ? "oneConn" : "manyConns", { n: it.connections });
       return [
         [`${size(it.speed)}/s`, "speed"], [of], pct && [pct],
-        it.eta != null && [`noch ${duration(it.eta)}`], [who],
-        it.upSpeed > 0 && [`Upload ${size(it.upSpeed)}/s`],
+        it.eta != null && [t("left", { time: duration(it.eta) })], [who],
+        it.upSpeed > 0 && [t("upload", { speed: size(it.upSpeed) })],
       ];
     }
-    case "queued": return [["Wartet"], it.downloaded > 0 && [of]];
-    case "paused": return [["Angehalten"], [of], pct && [pct]];
-    case "error": return [[it.error ?? "Fehler", "bad"], it.downloaded > 0 && [of]];
-    default: return [["Fertig", "good"], [size(it.total ?? it.downloaded)], [new Date((it.finished ?? it.added) * 1000).toLocaleString("de-DE", { dateStyle: "medium", timeStyle: "short" })]];
+    case "queued": return [[t("waiting")], it.downloaded > 0 && [of]];
+    case "paused": return [[t("paused")], [of], pct && [pct]];
+    case "error": return [[it.error ?? t("error"), "bad"], it.downloaded > 0 && [of]];
+    default: return [[t("done"), "good"], [size(it.total ?? it.downloaded)], [new Date((it.finished ?? it.added) * 1000).toLocaleString(locale, { dateStyle: "medium", timeStyle: "short" })]];
   }
 }
 
@@ -176,9 +204,9 @@ function updateRow(r, it) {
   if (r.name.textContent !== it.name) { r.name.textContent = it.name; r.name.title = it.name; }
   setIcon(r.kind, category(it));
 
-  const [ico, label] = it.status === "done" ? ["open", "Öffnen"]
-    : it.status === "error" ? ["retry", "Erneut versuchen"]
-    : it.status === "paused" ? ["play", "Fortsetzen"] : ["pause", "Anhalten"];
+  const [ico, label] = it.status === "done" ? ["open", t("open")]
+    : it.status === "error" ? ["retry", t("retry")]
+    : it.status === "paused" ? ["play", t("resume")] : ["pause", t("pause")];
   if (r.toggle.title !== label) {
     setIcon(r.toggle.firstChild, ico);
     r.toggle.title = label;
@@ -230,14 +258,13 @@ function render() {
   $("empty").hidden = !!shown.length;
   if (!shown.length) {
     const none = !snap.items.length;
-    $("empty-title").textContent = none ? "Noch keine Downloads" : "Hier ist nichts";
-    $("empty-text").textContent = none
-      ? "Füge mit Strg+V einen Link ein, ziehe eine Torrent-Datei ins Fenster oder verbinde deinen Browser."
-      : q ? `Kein Download passt zu „${$("search").value.trim()}“.` : `In „${filter.label}“ gibt es gerade keine Downloads.`;
+    $("empty-title").textContent = t(none ? "emptyTitle" : "nothingHere");
+    $("empty-text").textContent = none ? t("emptyText")
+      : q ? t("noMatch", { q: $("search").value.trim() }) : t("noneInView", { view: t(filter.id) });
   }
 
-  $("foot-speed").textContent = `Download ${size(snap.speed)}/s` + (snap.upSpeed ? `, Upload ${size(snap.upSpeed)}/s` : "");
-  $("foot-active").textContent = snap.active ? `${snap.active} aktiv` : "Nichts aktiv";
+  $("foot-speed").textContent = t(snap.upSpeed ? "totalBoth" : "totalSpeed", { speed: size(snap.speed), up: size(snap.upSpeed) });
+  $("foot-active").textContent = snap.active ? t("nActive", { n: snap.active }) : t("nothingActive");
   $("pause-all").disabled = !snap.items.some((i) => i.status === "running" || i.status === "queued");
   $("resume-all").disabled = !snap.items.some((i) => i.status === "paused" || i.status === "error");
   $("clear-done").disabled = !snap.items.some((i) => i.status === "done");
@@ -246,7 +273,7 @@ function render() {
 function receive(next) {
   const before = new Map(snap.items.map((i) => [i.id, i.status]));
   for (const i of next.items) {
-    if (i.status === "done" && before.has(i.id) && before.get(i.id) !== "done") toast(`Fertig: ${i.name}`);
+    if (i.status === "done" && before.has(i.id) && before.get(i.id) !== "done") toast(t("finished", { name: i.name }));
   }
   snap = next;
   render();
@@ -257,12 +284,12 @@ function receive(next) {
 function openMenu(it, x, y) {
   const m = $("menu");
   const entries = [
-    it.status === "done" ? ["Öffnen", () => primary(it)]
-      : it.status === "running" || it.status === "queued" ? ["Anhalten", () => toggle(it)] : ["Fortsetzen", () => toggle(it)],
-    ["Im Ordner zeigen", () => call("reveal", { id: it.id })],
-    it.url && ["Link kopieren", () => navigator.clipboard.writeText(it.url).then(() => toast("Link kopiert"))],
-    it.kind === "http" && ["Neu herunterladen", () => call("restart", { id: it.id })],
-    ["Entfernen …", () => askRemove(it)],
+    it.status === "done" ? [t("open"), () => primary(it)]
+      : it.status === "running" || it.status === "queued" ? [t("pause"), () => toggle(it)] : [t("resume"), () => toggle(it)],
+    [t("reveal"), () => call("reveal", { id: it.id })],
+    it.url && [t("copyLink"), () => navigator.clipboard.writeText(it.url).then(() => toast(t("copied")))],
+    it.kind === "http" && [t("again"), () => call("restart", { id: it.id })],
+    [t("removeAsk"), () => askRemove(it)],
   ].filter(Boolean);
   m.replaceChildren(...entries.map(([label, run]) => {
     const b = el("button", "", label);
@@ -313,7 +340,7 @@ $("add-pick").onclick = async () => {
 $("add-ok").onclick = async (e) => {
   e.preventDefault();
   const lines = $("add-urls").value.split("\n").map((l) => l.trim()).filter(Boolean);
-  if (!lines.length) return showError("add-error", "Bitte mindestens einen Link eingeben.");
+  if (!lines.length) return showError("add-error", t("needLink"));
   const failed = [];
   let reason = "";
   for (const url of lines) {
@@ -326,7 +353,7 @@ $("add-ok").onclick = async (e) => {
   }
   if (!failed.length) return $("dlg-add").close();
   $("add-urls").value = failed.join("\n");
-  showError("add-error", `Nicht hinzugefügt: ${reason}`);
+  showError("add-error", t("notAdded", { reason }));
 };
 $("add-torrent").onclick = async () => {
   const paths = await call("pick_torrent");
@@ -340,9 +367,7 @@ let removing = null;
 function askRemove(it) {
   removing = it;
   const done = it.status === "done";
-  $("rm-text").textContent = done
-    ? `„${it.name}“ wird aus der Liste entfernt.`
-    : `„${it.name}“ ist noch nicht fertig. Die bisher geladenen Daten werden gelöscht.`;
+  $("rm-text").textContent = t(done ? "removeDone" : "removeUnfinished", { name: it.name });
   $("rm-file-row").hidden = !done;
   $("rm-file").checked = false;
   $("dlg-remove").showModal();
@@ -364,10 +389,15 @@ function applyLook(s) {
 }
 systemDark.onchange = () => applyLook(settings);
 
-function useSettings(s) {
+async function useSettings(s) {
+  const code = await invoke("language");
   settings = s;
   applyLook(s);
-  $("foot-limit").textContent = s.speedLimit ? `Limit ${size(s.speedLimit)}/s` : "Kein Tempolimit";
+  if (code !== document.documentElement.lang) {
+    useLanguage(code);
+    render();
+  }
+  $("foot-limit").textContent = s.speedLimit ? t("limitOn", { speed: size(s.speedLimit) }) : t("limitOff");
 }
 
 const MB = 1048576;
@@ -378,6 +408,7 @@ function openSettings(focus) {
   document.querySelector(`[name=theme][value=${s.theme}]`).checked = true;
   $("s-glass").value = s.glassStrength;
   $("s-accent").value = s.accent;
+  $("s-lang").value = s.language;
   $("s-dir").value = s.dir;
   $("s-active").value = s.maxActive;
   $("s-conns").value = s.connections;
@@ -396,23 +427,24 @@ $("foot-limit").onclick = () => openSettings("s-limit");
 let before = null;
 async function preview() {
   before ??= settings;
-  const look = { theme: theme(), glassStrength: +$("s-glass").value, accent: $("s-accent").value };
+  const look = { theme: theme(), glassStrength: +$("s-glass").value, accent: $("s-accent").value, language: $("s-lang").value };
   $("glass-row").hidden = look.theme !== "glass";
-  const switched = look.theme !== settings.theme;
+  const switched = look.theme !== settings.theme || look.language !== settings.language;
   settings = { ...settings, ...look };
   applyLook(settings);
-  if (switched) await call("set_settings", { settings });
+  if (switched && (await call("set_settings", { settings }))) await useSettings(settings);
 }
 $("themes").onchange = preview;
 $("s-glass").oninput = preview;
 $("s-accent").oninput = preview;
+$("s-lang").onchange = preview;
 $("s-cancel").onclick = () => $("dlg-settings").close();
 $("dlg-settings").onclose = async () => {
   if (!before) return;
   const old = before;
   before = null;
   const s = await call("set_settings", { settings: old });
-  if (s) useSettings(s);
+  if (s) await useSettings(s);
 };
 $("s-pick").onclick = async () => {
   const d = await call("pick_folder", { start: $("s-dir").value });
@@ -434,7 +466,7 @@ $("s-ok").onclick = async (e) => {
       },
     });
     before = null;
-    useSettings(s);
+    await useSettings(s);
     $("dlg-settings").close();
   } catch (err) {
     showError("s-error", String(err));
@@ -443,11 +475,15 @@ $("s-ok").onclick = async (e) => {
 
 // ---- Browser-Erweiterung ----
 
+function showConnection() {
+  $("ext-text").textContent = t($("ext").classList.contains("on") ? "connected" : "connect");
+}
+
 async function checkExtension() {
   const { seen: on, path } = await invoke("extension_info");
   $("ext-path").value = path;
   $("ext").classList.toggle("on", on);
-  $("ext-text").textContent = on ? "Browser verbunden" : "Browser verbinden";
+  showConnection();
 }
 $("ext").onclick = () => $("dlg-ext").showModal();
 $("ext-open").onclick = () => call("open_extension_folder");
@@ -466,7 +502,7 @@ addEventListener("paste", (e) => {
   if (e.target.closest("input, textarea") || document.querySelector("dialog[open]")) return;
   const links = linksIn(e.clipboardData.getData("text"));
   if (links.length) openAdd(links.join("\n"));
-  else toast("In der Zwischenablage ist kein Link");
+  else toast(t("noLink"));
 });
 addEventListener("keydown", (e) => {
   if (e.ctrlKey && e.key === "n") { e.preventDefault(); if (!document.querySelector("dialog[open]")) openAdd(); }
@@ -481,11 +517,11 @@ listen("tauri://drag-drop", ({ payload }) => {
   $("drop").hidden = true;
   const paths = payload.paths.filter((p) => p.toLowerCase().endsWith(".torrent"));
   if (paths.length) call("add_torrent_files", { paths, dir: null });
-  else toast("Nur Torrent-Dateien lassen sich hier ablegen", true);
+  else toast(t("onlyTorrents"), true);
 });
 
 (async () => {
-  useSettings(await invoke("get_settings"));
+  await useSettings(await invoke("get_settings"));
   await listen("snapshot", (e) => receive(e.payload));
   receive(await invoke("snapshot"));
   checkExtension();

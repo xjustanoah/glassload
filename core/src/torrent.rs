@@ -20,6 +20,7 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     files,
     http::{Fail, Live, TorrentLive},
+    text,
 };
 
 /// librqbit überträgt in Blöcken von 16 KiB; ein kleineres Limit würde ihn anhalten.
@@ -71,7 +72,7 @@ impl Torrents {
                     },
                 )
                 .await
-                .context("Torrent-Sitzung konnte nicht starten")
+                .context(text!("Torrent-Sitzung konnte nicht starten", "The torrent session could not start"))
             })
             .await
             .cloned()
@@ -98,7 +99,8 @@ impl Torrents {
                 h
             }
             None => {
-                *live.phase.lock() = Some("Suche Torrent-Informationen …".into());
+                *live.phase.lock() =
+                    Some(text!("Suche Torrent-Informationen …", "Looking for torrent information …"));
                 let work = self.open(&session, url, meta_file, dir, known_path, resolved);
                 let h = tokio::select! {
                     _ = cancel.cancelled() => return Err(Fail::Cancelled),
@@ -119,11 +121,12 @@ impl Torrents {
                 t.peers = l.snapshot.peer_stats.live;
             }
             *live.torrent.lock() = Some(t);
-            *live.phase.lock() = checking.then(|| "Prüfe vorhandene Daten …".into());
+            *live.phase.lock() =
+                checking.then(|| text!("Prüfe vorhandene Daten …", "Checking existing data …"));
 
             if let Some(e) = s.error {
                 self.close(id, false).await;
-                return Err(Fail::Fatal(format!("Torrent-Fehler: {e}")));
+                return Err(Fail::Fatal(text!("Torrent-Fehler: {e}", "Torrent error: {e}")));
             }
             if s.finished && !checking {
                 // Fertig heißt fertig: kein weiteres Verteilen, Dateien werden freigegeben.
@@ -154,7 +157,10 @@ impl Torrents {
         let source = match tokio::fs::read(meta_file).await {
             Ok(bytes) => AddTorrent::from_bytes(bytes),
             Err(_) if url.starts_with("magnet:") => AddTorrent::from_url(url),
-            Err(_) => bail!("Die Torrent-Datei fehlt. Bitte neu hinzufügen."),
+            Err(_) => bail!(text!(
+                "Die Torrent-Datei fehlt. Bitte neu hinzufügen.",
+                "The torrent file is missing. Please add it again."
+            )),
         };
         let info = list(session, source).await?;
         tokio::fs::write(meta_file, &info.torrent_bytes).await?;
@@ -188,7 +194,7 @@ impl Torrents {
             .await?;
         match added {
             AddTorrentResponse::Added(_, h) => Ok(h),
-            _ => bail!("Dieser Torrent ist schon in der Liste"),
+            _ => bail!(text!("Dieser Torrent ist schon in der Liste", "This torrent is already in the list")),
         }
     }
 
@@ -205,7 +211,7 @@ async fn list(session: &Arc<Session>, source: AddTorrent<'_>) -> Result<ListOnly
     let opts = AddTorrentOptions { list_only: true, ..Default::default() };
     match session.add_torrent(source, Some(opts)).await? {
         AddTorrentResponse::ListOnly(l) => Ok(l),
-        _ => bail!("Dieser Torrent ist schon in der Liste"),
+        _ => bail!(text!("Dieser Torrent ist schon in der Liste", "This torrent is already in the list")),
     }
 }
 
@@ -216,7 +222,11 @@ fn check_paths(info: &ListOnlyResponse) -> Result<Vec<PathBuf>> {
         .map(|f| {
             let p = f.filename.to_pathbuf();
             if !is_safe(&p) {
-                bail!("Der Torrent enthält einen unzulässigen Dateinamen: {}", p.display());
+                bail!(text!(
+                    "Der Torrent enthält einen unzulässigen Dateinamen: {}",
+                    "The torrent contains a file name that is not allowed: {}",
+                    p.display()
+                ));
             }
             Ok(p)
         })

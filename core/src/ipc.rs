@@ -20,7 +20,7 @@ use tokio::{
     net::TcpListener,
 };
 
-use crate::{files, model::AddRequest};
+use crate::{files, lang, model::AddRequest, text};
 
 const MAX_LINE: u64 = 1 << 20;
 
@@ -40,15 +40,23 @@ pub struct Reply {
     pub error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub version: Option<String>,
+    /// Sprache der App; die Erweiterung richtet sich danach.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub lang: Option<String>,
 }
 
 impl Reply {
     pub fn ok() -> Self {
-        Self { ok: true, error: None, version: Some(env!("CARGO_PKG_VERSION").into()) }
+        Self {
+            ok: true,
+            error: None,
+            version: Some(env!("CARGO_PKG_VERSION").into()),
+            lang: Some(lang::current().code().into()),
+        }
     }
 
     pub fn error(e: impl ToString) -> Self {
-        Self { error: Some(e.to_string()), ..Default::default() }
+        Self { ok: false, error: Some(e.to_string()), ..Self::ok() }
     }
 }
 
@@ -121,7 +129,7 @@ where
     r.read_line(&mut line).await?;
     let reply = match serde_json::from_str(&line) {
         Ok(req) => handle(req).await,
-        Err(e) => Reply::error(format!("Ungültige Anfrage: {e}")),
+        Err(e) => Reply::error(text!("Ungültige Anfrage: {e}", "Invalid request: {e}")),
     };
     let mut out = serde_json::to_vec(&reply)?;
     out.push(b'\n');

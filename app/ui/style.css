@@ -114,6 +114,8 @@ input[type="text"], input[type="search"], input[type="number"], textarea { backg
 input::placeholder, textarea::placeholder { color: var(--soft); opacity: 1; }
 textarea { width: 100%; resize: vertical; display: block; word-break: break-all; }
 input[type="number"] { width: 92px; }
+select { background: var(--field); color: inherit; border: 1px solid var(--line); border-radius: 7px; padding: 5px 8px; font: inherit; }
+select option { background: var(--raise); color: var(--text); }
 input[type="range"], input[type="checkbox"], input[type="radio"] { accent-color: var(--accent); }
 input[type="color"] { width: 46px; height: 28px; padding: 2px; border: 1px solid var(--line); border-radius: 7px; background: var(--field); }
 

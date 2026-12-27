@@ -4,7 +4,7 @@ Download-Manager für Windows mit Glas-Oberfläche, geschrieben in Rust. Er übe
 
 [English](README.md)
 
-![GlassLoad](docs/screenshot.png)
+![GlassLoad](docs/screenshot.de.png)
 
 ## Loslegen
 
@@ -20,6 +20,7 @@ Nach dem Verschieben der `.exe` die App einmal von Hand starten, damit der Brows
 - Torrents: Magnet-Links und `.torrent`-Dateien
 - Warteschlange, Tempolimit, Suche, Filter nach Dateityp
 - Designs: Glas, Dunkel, Hell, wie Windows; dazu Durchsichtigkeit und Akzentfarbe
+- Deutsch und Englisch, umschaltbar in den Einstellungen. Beim ersten Start gilt die Sprache von Windows, die Browser-Erweiterung richtet sich nach der App.
 
 | Taste | Wirkung |
 |---|---|

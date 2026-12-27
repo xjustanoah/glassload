@@ -9,7 +9,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use glassload_core::{AddRequest, Engine, Item, Settings, Status, engine::part_path, ipc};
+use glassload_core::{AddRequest, Engine, Item, Lang, Settings, Status, engine::part_path, ipc, lang};
 use tokio::{
     io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
     net::TcpListener,
@@ -435,7 +435,8 @@ async fn browser_downloads_use_cookies_and_are_checked_first() {
         ..req(s.url("x.zip"))
     };
     let err = e.add_from_browser(r.clone()).await.unwrap_err();
-    assert!(err.to_string().contains("Webseite"), "{err}");
+    let err = lang::with(Lang::De, || err.to_string());
+    assert!(err.contains("Webseite"), "{err}");
     assert!(e.snapshot().items.is_empty());
 
     s.delay.store(20, SeqCst);

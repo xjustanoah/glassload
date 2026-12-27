@@ -1,13 +1,13 @@
 <!doctype html>
-<html lang="de">
-<head><meta charset="utf-8"><title>GlassLoad</title><link rel="stylesheet" href="popup.css"><script src="popup.js" defer></script></head>
+<html>
+<head><meta charset="utf-8"><title>GlassLoad</title><link rel="stylesheet" href="popup.css"><script src="lang.js" defer></script><script src="popup.js" defer></script></head>
 <body>
 <h1>GlassLoad</h1>
-<p id="state" role="status">Prüfe Verbindung …</p>
+<p id="state" role="status"></p>
 <p id="problem" hidden></p>
-<label><input type="checkbox" id="enabled"> Downloads übernehmen</label>
-<label id="site-row" hidden><input type="checkbox" id="site"> <span>Auf <b id="host"></b> dem Browser überlassen</span></label>
-<label class="row">Erst ab <span><input type="number" id="min" min="0" step="1"> MB</span></label>
-<button id="open">GlassLoad öffnen</button>
+<label><input type="checkbox" id="enabled"> <span data-t="takeOver"></span></label>
+<label id="site-row" hidden><input type="checkbox" id="site"> <span id="site-text"></span></label>
+<label class="row"><span data-t="from"></span> <span><input type="number" id="min" min="0" step="1"> MB</span></label>
+<button id="open" data-t="open"></button>
 </body>
 </html>

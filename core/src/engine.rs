@@ -19,8 +19,10 @@ use tokio_util::sync::CancellationToken;
 use crate::{
     files,
     http::{self, Fail, Job, Live, Probe, Source},
+    lang::{self, Lang},
     limiter::Limiter,
     model::*,
+    text,
     torrent::Torrents,
 };
 
@@ -70,10 +72,12 @@ enum End {
 impl Engine {
     /// Muss innerhalb einer Tokio-Laufzeit aufgerufen werden.
     pub fn open(data: PathBuf) -> Result<Self> {
-        std::fs::create_dir_all(data.join("torrents"))
-            .with_context(|| format!("{} kann nicht angelegt werden", data.display()))?;
-        let settings: Settings = load(&data.join("settings.json")).unwrap_or_default();
-        let settings = settings.sanitized();
+        std::fs::create_dir_all(data.join("torrents")).with_context(|| {
+            text!("{} kann nicht angelegt werden", "{} cannot be created", data.display())
+        })?;
+        keep_german(&data)?;
+        let settings = load_settings(&data);
+        lang::set(Lang::from_setting(&settings.language));
         let mut items: Vec<Item> = load(&data.join("downloads.json")).unwrap_or_default();
         for it in &mut items {
             // Was beim Beenden lief, läuft beim nächsten Start weiter.
@@ -109,12 +113,14 @@ impl Engine {
     pub fn set_settings(&self, new: Settings) -> Result<Settings> {
         let new = new.sanitized();
         if !new.dir.is_absolute() {
-            bail!("Bitte einen vollständigen Ordnerpfad angeben");
+            bail!(text!("Bitte einen vollständigen Ordnerpfad angeben", "Please enter a full folder path"));
         }
-        std::fs::create_dir_all(&new.dir)
-            .with_context(|| format!("Ordner {} kann nicht benutzt werden", new.dir.display()))?;
+        std::fs::create_dir_all(&new.dir).with_context(|| {
+            text!("Ordner {} kann nicht benutzt werden", "The folder {} cannot be used", new.dir.display())
+        })?;
         files::write_atomic(&self.0.data.join("settings.json"), &serde_json::to_vec_pretty(&new)?)?;
         *self.0.settings.lock() = new.clone();
+        lang::set(Lang::from_setting(&new.language));
         self.apply_limits();
         self.pump();
         Ok(new)
@@ -131,11 +137,15 @@ impl Engine {
     pub fn add(&self, req: AddRequest) -> Result<u64> {
         check_dir(req.dir.as_deref())?;
         let url = req.url.trim().to_string();
-        let parsed = url::Url::parse(&url).context("Das ist kein gültiger Link")?;
+        let parsed =
+            url::Url::parse(&url).context(text!("Das ist kein gültiger Link", "This is not a valid link"))?;
         let kind = match parsed.scheme() {
             "http" | "https" => Kind::Http,
             "magnet" => Kind::Torrent,
-            s => bail!("Links mit \"{s}:\" werden nicht unterstützt"),
+            s => bail!(text!(
+                "Links mit \"{s}:\" werden nicht unterstützt",
+                "Links with \"{s}:\" are not supported"
+            )),
         };
         {
             let mut st = self.0.state.lock();
@@ -161,11 +171,14 @@ impl Engine {
     pub fn add_torrent_file(&self, file: &Path, dir: Option<PathBuf>) -> Result<u64> {
         check_dir(dir.as_deref())?;
         if std::fs::metadata(file)?.len() > MAX_TORRENT_FILE {
-            bail!("Die Datei ist zu groß für eine Torrent-Datei");
+            bail!(text!(
+                "Die Datei ist zu groß für eine Torrent-Datei",
+                "The file is too large for a torrent file"
+            ));
         }
         let bytes = std::fs::read(file)?;
         if bytes.first() != Some(&b'd') {
-            bail!("{} ist keine Torrent-Datei", file.display());
+            bail!(text!("{} ist keine Torrent-Datei", "{} is not a torrent file", file.display()));
         }
         let name = file.file_stem().map(|s| s.to_string_lossy().into_owned());
         let req = AddRequest { dir, ..Default::default() };
@@ -187,16 +200,19 @@ impl Engine {
             // Der Browser hält seinen Download solange an, also nicht ewig warten.
             let p = tokio::time::timeout(Duration::from_secs(10), http::probe(&self.0.client, &src))
                 .await
-                .context("Der Server antwortet zu langsam")?
+                .context(text!("Der Server antwortet zu langsam", "The server responds too slowly"))?
                 .map_err(|e| anyhow::anyhow!(e.message()))?;
             let wanted = req.mime.as_deref().unwrap_or("").to_ascii_lowercase();
             if p.mime == "text/html" && !wanted.is_empty() && !wanted.starts_with("text/html") {
-                bail!("Der Server liefert statt der Datei eine Webseite");
+                bail!(text!(
+                    "Der Server liefert statt der Datei eine Webseite",
+                    "The server sends a web page instead of the file"
+                ));
             }
             if let (Some(have), Some(want)) = (p.total, req.size.filter(|s| *s > 0))
                 && have != want
             {
-                bail!("Der Server liefert eine andere Datei");
+                bail!(text!("Der Server liefert eine andere Datei", "The server sends a different file"));
             }
         }
         self.add(req)
@@ -220,6 +236,7 @@ impl Engine {
             downloaded: 0,
             status: if req.paused { Status::Paused } else { Status::Queued },
             error: None,
+            error_en: None,
             resumable: false,
             etag: None,
             last_modified: None,
@@ -263,7 +280,7 @@ impl Engine {
         self.edit(id, |it| {
             if matches!(it.status, Status::Paused | Status::Error) {
                 it.status = Status::Queued;
-                it.error = None;
+                it.set_error(None);
             }
         });
         self.save();
@@ -321,9 +338,10 @@ impl Engine {
         }
         let ours = done || item.kind == Kind::Torrent;
         if let Some(path) = item.path.filter(|p| ours && (delete_files || !done) && p.exists()) {
-            tokio::task::spawn_blocking(move || trash::delete(&path))
-                .await?
-                .context("Aus der Liste entfernt, aber die Datei ließ sich nicht löschen")?;
+            tokio::task::spawn_blocking(move || trash::delete(&path)).await?.context(text!(
+                "Aus der Liste entfernt, aber die Datei ließ sich nicht löschen",
+                "Removed from the list, but the file could not be deleted"
+            ))?;
         }
         Ok(())
     }
@@ -443,7 +461,7 @@ impl Engine {
                 match res {
                     Ok(_) => {
                         it.status = Status::Done;
-                        it.error = None;
+                        it.set_error(None);
                         it.finished = Some(now());
                         it.segs.clear();
                         it.cookies = None;
@@ -455,7 +473,7 @@ impl Engine {
                     Err(_) if it.status == Status::Paused => {}
                     Err(e) => {
                         it.status = Status::Error;
-                        it.error = Some(e.message());
+                        it.set_error(Some(e.message()));
                     }
                 }
             }
@@ -481,7 +499,7 @@ impl Engine {
         let (file, first, it) = if intact {
             (std::fs::File::options().write(true).open(&part)?, None, it)
         } else {
-            *live.phase.lock() = Some("Verbinde …".into());
+            *live.phase.lock() = Some(text!("Verbinde …", "Connecting …"));
             let mut p = self.probe_patiently(&src, cancel).await?;
             if p.mime == "application/x-bittorrent" || p.name.to_ascii_lowercase().ends_with(".torrent") {
                 self.save_torrent_file(id, p).await?;
@@ -536,7 +554,7 @@ impl Engine {
             Ok::<_, std::io::Error>(path)
         })
         .await
-        .map_err(|e| Fail::Fatal(format!("Interner Fehler: {e}")))??;
+        .map_err(|e| Fail::Fatal(text!("Interner Fehler: {e}", "Internal error: {e}")))??;
         self.edit(id, |it| {
             if let Some(n) = path.file_name() {
                 it.name = n.to_string_lossy().into_owned();
@@ -570,14 +588,15 @@ impl Engine {
     async fn save_torrent_file(&self, id: u64, p: Probe) -> Result<(), Fail> {
         let mut bytes = Vec::new();
         if let Some(mut resp) = p.resp {
-            while let Some(c) = resp
-                .chunk()
-                .await
-                .map_err(|e| Fail::Fatal(format!("Torrent-Datei nicht ladbar: {}", e.without_url())))?
-            {
+            while let Some(c) = resp.chunk().await.map_err(|e| e.without_url()).map_err(|e| {
+                Fail::Fatal(text!("Torrent-Datei nicht ladbar: {e}", "Could not load the torrent file: {e}"))
+            })? {
                 bytes.extend_from_slice(&c);
                 if bytes.len() as u64 > MAX_TORRENT_FILE {
-                    return Err(Fail::Fatal("Die Torrent-Datei ist zu groß".into()));
+                    return Err(Fail::Fatal(text!(
+                        "Die Torrent-Datei ist zu groß",
+                        "The torrent file is too large"
+                    )));
                 }
             }
         }
@@ -685,9 +704,27 @@ impl Engine {
 
 fn check_dir(dir: Option<&Path>) -> Result<()> {
     if dir.is_some_and(|d| !d.is_absolute()) {
-        bail!("Bitte einen vollständigen Ordnerpfad angeben");
+        bail!(text!("Bitte einen vollständigen Ordnerpfad angeben", "Please enter a full folder path"));
     }
     Ok(())
+}
+
+/// Liest die Einstellungen; auch der Browser-Host braucht daraus die Sprache.
+pub fn load_settings(data: &Path) -> Settings {
+    load::<Settings>(&data.join("settings.json")).unwrap_or_default().sanitized()
+}
+
+/// Version 0.1 gab es nur auf Deutsch. Wer sie benutzt hat, soll nach dem Update nicht
+/// plötzlich Englisch vor sich haben; nur neue Installationen richten sich nach Windows.
+fn keep_german(data: &Path) -> Result<()> {
+    let file = data.join("settings.json");
+    let mut settings: serde_json::Value = load(&file).unwrap_or_else(|| serde_json::json!({}));
+    let Some(map) = settings.as_object_mut().filter(|m| !m.contains_key("language")) else {
+        return Ok(());
+    };
+    let used = ["settings.json", "downloads.json", "native-host.json"].iter().any(|f| data.join(f).exists());
+    map.insert("language".into(), if used { "de" } else { "system" }.into());
+    files::write_atomic(&file, &serde_json::to_vec_pretty(&settings)?)
 }
 
 fn load<T: serde::de::DeserializeOwned>(path: &Path) -> Option<T> {
@@ -732,7 +769,7 @@ fn view(it: &Item, active: Option<&Active>) -> ItemView {
         total: it.total,
         downloaded: it.downloaded,
         status: it.status,
-        error: it.error.clone(),
+        error: it.error_text().map(Into::into),
         resumable: it.resumable,
         speed: 0,
         up_speed: 0,
@@ -745,7 +782,7 @@ fn view(it: &Item, active: Option<&Active>) -> ItemView {
     };
     let mut segs = None;
     if let Some(a) = active.filter(|_| it.status == Status::Running) {
-        v.phase = a.live.phase.lock().clone();
+        v.phase = a.live.phase.lock().as_ref().map(ToString::to_string);
         if let Some(t) = *a.live.torrent.lock() {
             v.total = Some(t.total).filter(|t| *t > 0).or(v.total);
             (v.downloaded, v.speed, v.up_speed, v.connections) = (t.have, t.down, t.up, t.peers);

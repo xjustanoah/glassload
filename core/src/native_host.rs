@@ -9,7 +9,10 @@ use std::{
 
 use anyhow::{Context, Result, bail};
 
-use crate::ipc::{self, Reply, Request};
+use crate::{
+    ipc::{self, Reply, Request},
+    text,
+};
 
 pub const HOST_NAME: &str = "app.glassload.host";
 /// Ergibt sich aus dem "key" in extension/manifest.json und ist damit überall gleich.
@@ -47,7 +50,7 @@ pub fn run(data: &Path, start_app: impl Fn() -> Result<()>) -> Result<()> {
     while let Some(msg) = read_message(&mut stdin)? {
         let reply = match serde_json::from_slice::<Request>(&msg) {
             Ok(req) => forward(data, &req, &start_app).unwrap_or_else(Reply::error),
-            Err(e) => Reply::error(format!("Ungültige Anfrage: {e}")),
+            Err(e) => Reply::error(text!("Ungültige Anfrage: {e}", "Invalid request: {e}")),
         };
         write_message(&mut stdout, &serde_json::to_vec(&reply)?)?;
     }
@@ -58,13 +61,17 @@ fn forward(data: &Path, req: &Request, start_app: &impl Fn() -> Result<()>) -> R
     if ipc::call(data, &Request::Ping).is_err() {
         // Nur nachsehen, ob die App läuft, soll sie nicht starten.
         if matches!(req, Request::Ping) {
-            return Ok(Reply { error: Some("App läuft nicht".into()), ..Reply::ok() });
+            return Ok(Reply {
+                error: Some(text!("App läuft nicht", "App is not running").to_string()),
+                ..Reply::ok()
+            });
         }
-        start_app().context("GlassLoad konnte nicht gestartet werden")?;
+        start_app()
+            .context(text!("GlassLoad konnte nicht gestartet werden", "GlassLoad could not be started"))?;
         let begin = Instant::now();
         while ipc::call(data, &Request::Ping).is_err() {
             if begin.elapsed() > Duration::from_secs(15) {
-                bail!("GlassLoad antwortet nicht");
+                bail!(text!("GlassLoad antwortet nicht", "GlassLoad does not respond"));
             }
             std::thread::sleep(Duration::from_millis(150));
         }

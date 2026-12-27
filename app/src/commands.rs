@@ -2,12 +2,12 @@
 
 use std::path::PathBuf;
 
-use glassload_core::{AddRequest, Engine, Item, Settings, Snapshot};
-use tauri::{AppHandle, State, WebviewWindow};
+use glassload_core::{AddRequest, Engine, Item, Settings, Snapshot, lang, text};
+use tauri::{AppHandle, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::DialogExt;
 use tauri_plugin_opener::OpenerExt;
 
-use crate::{apply_theme, data_dir, extension, push};
+use crate::{apply_theme, data_dir, extension, push, relabel_tray};
 
 type Res<T = ()> = Result<T, String>;
 
@@ -32,7 +32,16 @@ pub fn set_settings(window: WebviewWindow, engine: State<Engine>, settings: Sett
     if old.theme != new.theme {
         apply_theme(&window, &new);
     }
+    if old.language != new.language {
+        relabel_tray(window.app_handle());
+    }
     Ok(new)
+}
+
+/// Die tatsächliche Sprache, auch wenn "wie Windows" eingestellt ist.
+#[tauri::command]
+pub fn language() -> &'static str {
+    lang::current().code()
 }
 
 #[tauri::command]
@@ -60,7 +69,7 @@ pub fn add_torrent_files(
 pub async fn pick_torrent(app: AppHandle) -> Vec<PathBuf> {
     app.dialog()
         .file()
-        .add_filter("Torrent-Dateien", &["torrent"])
+        .add_filter(text!("Torrent-Dateien", "Torrent files").to_string(), &["torrent"])
         .blocking_pick_files()
         .unwrap_or_default()
         .into_iter()
@@ -122,10 +131,14 @@ pub fn clear_done(app: AppHandle, engine: State<Engine>) {
 }
 
 fn existing(engine: &Engine, id: u64) -> Res<(Item, PathBuf)> {
-    let item = engine.item(id).ok_or("Eintrag nicht gefunden")?;
+    let item =
+        engine.item(id).ok_or_else(|| text!("Eintrag nicht gefunden", "Entry not found").to_string())?;
     match item.path.clone().filter(|p| p.exists()) {
         Some(p) => Ok((item, p)),
-        None => Err("Die Datei wurde verschoben oder gelöscht".into()),
+        None => {
+            Err(text!("Die Datei wurde verschoben oder gelöscht", "The file was moved or deleted")
+                .to_string())
+        }
     }
 }
 

@@ -1,0 +1,41 @@
+{
+  "description": {
+    "message": "Übergibt Downloads an den GlassLoad Download-Manager."
+  },
+  "noReply": {
+    "message": "Keine Antwort von GlassLoad"
+  },
+  "menuLink": {
+    "message": "Link mit GlassLoad herunterladen"
+  },
+  "menuMedia": {
+    "message": "Mit GlassLoad herunterladen"
+  },
+  "checking": {
+    "message": "Prüfe Verbindung …"
+  },
+  "takeOver": {
+    "message": "Downloads übernehmen"
+  },
+  "leaveSite": {
+    "message": "Auf {host} dem Browser überlassen"
+  },
+  "from": {
+    "message": "Erst ab"
+  },
+  "open": {
+    "message": "GlassLoad öffnen"
+  },
+  "problem": {
+    "message": "Zuletzt hat der Browser selbst geladen: {reason}"
+  },
+  "idle": {
+    "message": "Verbunden. Die App startet beim nächsten Download."
+  },
+  "running": {
+    "message": "Verbunden, App läuft."
+  },
+  "offline": {
+    "message": "Keine Verbindung. Starte GlassLoad einmal von Hand."
+  }
+}

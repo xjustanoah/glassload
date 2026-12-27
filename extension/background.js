@@ -1,4 +1,6 @@
 "use strict";
+importScripts("lang.js");
+
 const HOST = "app.glassload.host";
 const DEFAULTS = { enabled: true, minSizeMb: 1, skipSites: [] };
 
@@ -7,7 +9,8 @@ const settings = () => chrome.storage.local.get(DEFAULTS);
 /** Schickt eine Anfrage an die App. Startet sie bei Bedarf und wirft bei Ablehnung. */
 async function send(message) {
   const reply = await chrome.runtime.sendNativeMessage(HOST, message);
-  if (!reply?.ok) throw new Error(reply?.error || "Keine Antwort von GlassLoad");
+  await rememberLanguage(reply);
+  if (!reply?.ok) throw new Error(reply?.error || (await loadTexts()).t("noReply"));
   return reply;
 }
 
@@ -71,12 +74,18 @@ function setProblem(e) {
   chrome.action.setBadgeBackgroundColor({ color: "#c93c3c" });
 }
 
-chrome.runtime.onInstalled.addListener(() => {
-  chrome.contextMenus.removeAll(() => {
-    chrome.contextMenus.create({ id: "link", title: "Link mit GlassLoad herunterladen", contexts: ["link"] });
-    chrome.contextMenus.create({ id: "media", title: "Mit GlassLoad herunterladen", contexts: ["image", "video", "audio"] });
-  });
+chrome.runtime.onInstalled.addListener(async () => {
+  const { t } = await loadTexts();
+  await chrome.contextMenus.removeAll();
+  chrome.contextMenus.create({ id: "link", title: t("menuLink"), contexts: ["link"] });
+  chrome.contextMenus.create({ id: "media", title: t("menuMedia"), contexts: ["image", "video", "audio"] });
   ping();
+});
+chrome.storage.onChanged.addListener(async (c) => {
+  if (!c.lang) return;
+  const { t } = await loadTexts();
+  chrome.contextMenus.update("link", { title: t("menuLink") });
+  chrome.contextMenus.update("media", { title: t("menuMedia") });
 });
 chrome.runtime.onStartup.addListener(ping);
 

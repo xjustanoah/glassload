@@ -2,7 +2,7 @@
 
 [![CI](../../actions/workflows/ci.yml/badge.svg)](../../actions/workflows/ci.yml)
 
-A download manager for Windows with a glass interface, written in Rust. It takes over downloads from your browser, loads them with several connections at once and also handles torrents. The app itself is in German.
+A download manager for Windows with a glass interface, written in Rust. It takes over downloads from your browser, loads them with several connections at once and also handles torrents.
 
 [Deutsche Anleitung](README.de.md)
 
@@ -16,6 +16,7 @@ A download manager for Windows with a glass interface, written in Rust. It takes
 - **Browser extension** for Brave, Edge and Chrome. The app checks every link first, and if it cannot load it, the browser simply continues the download itself.
 - **Queue, speed limit, search** and filters by file type.
 - **Themes:** glass, dark, light or like Windows, with adjustable transparency and accent color.
+- **German and English.** Switch in the settings. On first start the language follows Windows, and the browser extension follows the app.
 
 ## Download
 
@@ -25,7 +26,7 @@ The file is not signed, so Windows may show a warning on first start. `SHA256SUM
 
 ## Connect your browser
 
-1. Start GlassLoad and click **Browser verbinden** at the bottom left.
+1. Start GlassLoad and click **Connect browser** at the bottom left.
 2. Open `brave://extensions`, `edge://extensions` or `chrome://extensions` and turn on developer mode.
 3. Click **Load unpacked** and choose the folder that GlassLoad shows.
 4. Turn off extensions of other download managers, otherwise both try to take every download.
@@ -64,7 +65,7 @@ If the linker complains about missing files, the folder path is too long. Move t
 
 ## Notes
 
-- Closing the window keeps downloads running in the tray. To quit, right-click the tray icon and choose **Beenden**.
+- Closing the window keeps downloads running in the tray. To quit, right-click the tray icon and choose **Quit**.
 - Cookies go only from the extension to the app on the same PC and are never saved. After an app restart, a paused download from a site with a login may have to be started again from the browser.
 - While a torrent is loading, the app also uploads, and other participants can see your IP address.
 - The glass effect needs **Transparency effects** in the Windows settings. Windows may show a solid color while the window is in the background.

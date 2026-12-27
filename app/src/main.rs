@@ -10,7 +10,13 @@ use std::{
 };
 
 use anyhow::{Context, Result};
-use glassload_core::{Engine, Settings, ipc, native_host};
+use glassload_core::{
+    Engine, Lang, Settings, Text,
+    engine::load_settings,
+    ipc,
+    lang::{self, current},
+    native_host, text,
+};
 use tauri::{
     AppHandle, Emitter, Manager, WebviewWindow, WindowEvent,
     menu::{Menu, MenuItem, PredefinedMenuItem},
@@ -30,6 +36,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     // Vom Browser gestartet: nur Vermittler, kein Fenster.
     if native_host::is_host_call(&args) {
+        lang::set(Lang::from_setting(&load_settings(&data_dir()).language));
         if native_host::run(&data_dir(), start_in_background).is_err() {
             std::process::exit(1);
         }
@@ -57,6 +64,7 @@ fn main() {
             commands::snapshot,
             commands::get_settings,
             commands::set_settings,
+            commands::language,
             commands::add,
             commands::add_torrent_files,
             commands::pick_torrent,
@@ -122,7 +130,13 @@ pub fn push(app: &AppHandle) {
     if let Some(tray) = app.tray_by_id("main") {
         let tip = match snapshot.active {
             0 => "GlassLoad".to_string(),
-            n => format!("GlassLoad: {n} aktiv, {:.1} MB/s", snapshot.speed as f64 / 1048576.0),
+            n => {
+                let speed = format!("{:.1}", snapshot.speed as f64 / 1048576.0);
+                match current() {
+                    Lang::De => format!("GlassLoad: {n} aktiv, {} MB/s", speed.replace('.', ",")),
+                    Lang::En => format!("GlassLoad: {n} active, {speed} MB/s"),
+                }
+            }
         };
         let _ = tray.set_tooltip(Some(tip));
     }
@@ -153,23 +167,34 @@ pub fn apply_theme(window: &WebviewWindow, s: &Settings) {
     let _ = window.set_effects(effects);
 }
 
-fn build_tray(app: &AppHandle) -> Result<()> {
-    let item = |id: &str, text: &str| MenuItem::with_id(app, id, text, true, None::<&str>);
-    let menu = Menu::with_items(
+fn tray_menu(app: &AppHandle) -> tauri::Result<Menu<tauri::Wry>> {
+    let item = |id: &str, text: Text| MenuItem::with_id(app, id, text.to_string(), true, None::<&str>);
+    Menu::with_items(
         app,
         &[
-            &item("show", "GlassLoad öffnen")?,
+            &item("show", text!("GlassLoad öffnen", "Open GlassLoad"))?,
             &PredefinedMenuItem::separator(app)?,
-            &item("pause", "Alle anhalten")?,
-            &item("resume", "Alle fortsetzen")?,
+            &item("pause", text!("Alle anhalten", "Pause all"))?,
+            &item("resume", text!("Alle fortsetzen", "Resume all"))?,
             &PredefinedMenuItem::separator(app)?,
-            &item("quit", "Beenden")?,
+            &item("quit", text!("Beenden", "Quit"))?,
         ],
-    )?;
+    )
+}
+
+/// Nach einem Sprachwechsel; die Oberfläche holt sich ihre Texte selbst.
+pub fn relabel_tray(app: &AppHandle) {
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id("main"), tray_menu(app)) {
+        let _ = tray.set_menu(Some(menu));
+    }
+    push(app);
+}
+
+fn build_tray(app: &AppHandle) -> Result<()> {
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().context("Symbol fehlt")?.clone())
         .tooltip("GlassLoad")
-        .menu(&menu)
+        .menu(&tray_menu(app)?)
         .show_menu_on_left_click(false)
         .on_menu_event(|app, e| match e.id().as_ref() {
             "show" => show(app),

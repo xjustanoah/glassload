@@ -17,7 +17,7 @@ use reqwest::{
 use tokio::{task::JoinSet, time::Instant};
 use tokio_util::sync::CancellationToken;
 
-use crate::{files, limiter::Limiter, model::Seg};
+use crate::{files, lang::Text, limiter::Limiter, model::Seg, text};
 
 /// Kleiner wird ein Abschnitt nicht geteilt, das lohnt den Verbindungsaufbau nicht.
 pub const MIN_SPLIT: u64 = 1 << 20;
@@ -31,17 +31,17 @@ pub const DEFAULT_USER_AGENT: &str = concat!("GlassLoad/", env!("CARGO_PKG_VERSI
 pub enum Fail {
     Cancelled,
     /// Erneuter Versuch lohnt sich.
-    Transient(String, Option<Duration>),
+    Transient(Text, Option<Duration>),
     /// Vom Server abgelehnt. Mitten im Download oft nur, weil er die vorige Verbindung
     /// noch zählt; darum gibt es dann ein paar neue Versuche.
-    Refused(String),
-    Fatal(String),
+    Refused(Text),
+    Fatal(Text),
 }
 
 impl Fail {
-    pub fn message(&self) -> String {
+    pub fn message(&self) -> Text {
         match self {
-            Fail::Cancelled => "Abgebrochen".into(),
+            Fail::Cancelled => text!("Abgebrochen", "Canceled"),
             Fail::Transient(m, _) | Fail::Refused(m) | Fail::Fatal(m) => m.clone(),
         }
     }
@@ -49,7 +49,7 @@ impl Fail {
 
 impl From<anyhow::Error> for Fail {
     fn from(e: anyhow::Error) -> Self {
-        Fail::Fatal(format!("{e:#}"))
+        Fail::Fatal(Text::build(|| format!("{e:#}")))
     }
 }
 
@@ -59,32 +59,37 @@ impl From<std::io::Error> for Fail {
     }
 }
 
-fn io_message(e: &std::io::Error) -> String {
+fn io_message(e: &std::io::Error) -> Text {
     match e.kind() {
-        std::io::ErrorKind::StorageFull => "Auf dem Laufwerk ist nicht genug Platz".into(),
-        std::io::ErrorKind::PermissionDenied => format!("Kein Schreibzugriff: {e}"),
-        _ => format!("Dateifehler: {e}"),
+        std::io::ErrorKind::StorageFull => {
+            text!("Auf dem Laufwerk ist nicht genug Platz", "There is not enough space on the drive")
+        }
+        std::io::ErrorKind::PermissionDenied => text!("Kein Schreibzugriff: {e}", "No write access: {e}"),
+        _ => text!("Dateifehler: {e}", "File error: {e}"),
     }
 }
 
 fn net_fail(e: reqwest::Error) -> Fail {
     let e = e.without_url();
     if e.is_builder() || e.is_redirect() {
-        return Fail::Fatal(format!("Anfrage nicht möglich: {e}"));
+        return Fail::Fatal(text!("Anfrage nicht möglich: {e}", "Request not possible: {e}"));
     }
     let refused = std::iter::successors(Some(&e as &dyn std::error::Error), |e| e.source())
         .filter_map(|e| e.downcast_ref::<std::io::Error>())
         .any(|e| e.kind() == std::io::ErrorKind::ConnectionRefused);
     let msg = if e.is_timeout() {
-        "Der Server antwortet nicht"
+        text!("Der Server antwortet nicht", "The server does not respond")
     } else if refused {
-        "Der Server lehnt die Verbindung ab"
+        text!("Der Server lehnt die Verbindung ab", "The server refuses the connection")
     } else if e.is_connect() {
-        "Server nicht erreichbar. Bitte Link und Internetverbindung prüfen."
+        text!(
+            "Server nicht erreichbar. Bitte Link und Internetverbindung prüfen.",
+            "Server not reachable. Please check the link and your internet connection."
+        )
     } else {
-        "Die Verbindung ist abgebrochen"
+        text!("Die Verbindung ist abgebrochen", "The connection was lost")
     };
-    Fail::Transient(msg.into(), None)
+    Fail::Transient(msg, None)
 }
 
 pub fn client() -> anyhow::Result<Client> {
@@ -131,14 +136,19 @@ fn status_fail(status: StatusCode, headers: &HeaderMap) -> Fail {
         .and_then(|v| v.trim().parse::<u64>().ok())
         .map(|s| Duration::from_secs(s.min(120)));
     match code {
-        408 | 425 | 429 | 500..=599 => {
-            Fail::Transient(format!("Server überlastet oder gestört ({code})"), retry_after)
-        }
-        401 | 403 => Fail::Refused(format!(
-            "Zugriff verweigert ({code}). Der Link ist abgelaufen oder braucht eine Anmeldung im Browser."
+        408 | 425 | 429 | 500..=599 => Fail::Transient(
+            text!("Server überlastet oder gestört ({code})", "Server overloaded or out of order ({code})"),
+            retry_after,
+        ),
+        401 | 403 => Fail::Refused(text!(
+            "Zugriff verweigert ({code}). Der Link ist abgelaufen oder braucht eine Anmeldung im Browser.",
+            "Access denied ({code}). The link has expired or needs a sign-in in the browser."
         )),
-        404 | 410 => Fail::Refused(format!("Datei nicht gefunden ({code})")),
-        _ => Fail::Refused(format!("Der Server antwortet mit Fehler {code}")),
+        404 | 410 => Fail::Refused(text!("Datei nicht gefunden ({code})", "File not found ({code})")),
+        _ => Fail::Refused(text!(
+            "Der Server antwortet mit Fehler {code}",
+            "The server responds with error {code}"
+        )),
     }
 }
 
@@ -222,7 +232,7 @@ struct Slot {
 pub struct Live {
     slots: Mutex<Vec<Slot>>,
     pub conns: AtomicU32,
-    pub phase: Mutex<Option<String>>,
+    pub phase: Mutex<Option<Text>>,
     pub file: Mutex<Option<Arc<File>>>,
     pub torrent: Mutex<Option<TorrentLive>>,
 }
@@ -346,7 +356,7 @@ pub async fn fetch(
                         fail = Some(e);
                     }
                 }
-                Err(e) => fail = Some(Fail::Fatal(format!("Interner Fehler: {e}"))),
+                Err(e) => fail = Some(Fail::Fatal(text!("Interner Fehler: {e}", "Internal error: {e}"))),
             }
         }
         job.live.conns.store(0, Ordering::SeqCst);
@@ -363,7 +373,9 @@ pub async fn fetch(
         // Übrig gebliebene Abschnitte noch einmal mit weniger Verbindungen versuchen.
         idle_rounds = if job.live.downloaded() > before { 0 } else { idle_rounds + 1 };
         if idle_rounds >= 2 {
-            return Err(fail.unwrap_or_else(|| Fail::Transient("Download kommt nicht voran".into(), None)));
+            return Err(fail.unwrap_or_else(|| {
+                Fail::Transient(text!("Download kommt nicht voran", "The download makes no progress"), None)
+            }));
         }
         workers = (workers / 2).max(1);
     }
@@ -490,7 +502,10 @@ async fn fill(job: &Job, idx: usize, open: Option<Response>, stop: &Cancellation
                 return if seg.left() == 0 {
                     Ok(())
                 } else {
-                    Err(Fail::Transient("Verbindung zu früh beendet".into(), None))
+                    Err(Fail::Transient(
+                        text!("Verbindung zu früh beendet", "The connection ended too early"),
+                        None,
+                    ))
                 };
             }
             Err(e) => {
@@ -508,12 +523,20 @@ async fn reopen(job: &Job, seg: Seg) -> Result<Response, Fail> {
     if !job.resumable && status.is_success() {
         return Ok(resp);
     }
-    let changed = || Fail::Fatal("Die Datei auf dem Server hat sich geändert. Bitte neu starten.".into());
+    let changed = || {
+        Fail::Fatal(text!(
+            "Die Datei auf dem Server hat sich geändert. Bitte neu herunterladen.",
+            "The file on the server has changed. Please download it again."
+        ))
+    };
     match status {
         StatusCode::PARTIAL_CONTENT => {
             let h = resp.headers();
             let Some((start, total)) = content_range(h) else {
-                return Err(Fail::Fatal("Ungültige Antwort des Servers (Content-Range)".into()));
+                return Err(Fail::Fatal(text!(
+                    "Ungültige Antwort des Servers (Content-Range)",
+                    "Invalid response from the server (Content-Range)"
+                )));
             };
             if start != seg.pos || (total.is_some() && total != job.total) {
                 return Err(changed());
@@ -526,9 +549,10 @@ async fn reopen(job: &Job, seg: Seg) -> Result<Response, Fail> {
             };
             if differs { Err(changed()) } else { Ok(resp) }
         }
-        StatusCode::OK => {
-            Err(Fail::Fatal("Der Server unterstützt das Fortsetzen nicht mehr. Bitte neu starten.".into()))
-        }
+        StatusCode::OK => Err(Fail::Fatal(text!(
+            "Der Server unterstützt das Fortsetzen nicht mehr. Bitte neu herunterladen.",
+            "The server no longer supports resuming. Please download the file again."
+        ))),
         StatusCode::RANGE_NOT_SATISFIABLE => Err(changed()),
         s => Err(status_fail(s, resp.headers())),
     }
@@ -548,7 +572,7 @@ async fn flush(job: &Job, idx: usize, mut buf: Vec<u8>) -> Result<Vec<u8>, Fail>
         Ok::<_, std::io::Error>(buf)
     })
     .await
-    .map_err(|e| Fail::Fatal(format!("Interner Fehler: {e}")))??;
+    .map_err(|e| Fail::Fatal(text!("Interner Fehler: {e}", "Internal error: {e}")))??;
     let mut slots = job.live.slots.lock();
     let seg = &mut slots[idx].seg;
     seg.pos = (seg.pos + n as u64).min(seg.end);

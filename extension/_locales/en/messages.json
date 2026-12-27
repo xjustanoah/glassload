@@ -1,0 +1,41 @@
+{
+  "description": {
+    "message": "Hands downloads over to the GlassLoad download manager."
+  },
+  "noReply": {
+    "message": "No response from GlassLoad"
+  },
+  "menuLink": {
+    "message": "Download link with GlassLoad"
+  },
+  "menuMedia": {
+    "message": "Download with GlassLoad"
+  },
+  "checking": {
+    "message": "Checking connection …"
+  },
+  "takeOver": {
+    "message": "Take over downloads"
+  },
+  "leaveSite": {
+    "message": "Leave downloads on {host} to the browser"
+  },
+  "from": {
+    "message": "Only from"
+  },
+  "open": {
+    "message": "Open GlassLoad"
+  },
+  "problem": {
+    "message": "The browser handled the last download itself: {reason}"
+  },
+  "idle": {
+    "message": "Connected. The app starts with the next download."
+  },
+  "running": {
+    "message": "Connected, app is running."
+  },
+  "offline": {
+    "message": "No connection. Start GlassLoad once by hand."
+  }
+}

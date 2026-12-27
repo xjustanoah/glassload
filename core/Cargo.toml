@@ -30,7 +30,7 @@ librqbit-core = { version = "9.1", default-features = false, features = ["sha1-c
 librqbit-sha1-wrapper = { version = "9.1", default-features = false, features = ["sha1-crypto-hash"] }
 
 [target.'cfg(windows)'.dependencies]
-windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_System_IO", "Win32_System_Ioctl"] }
+windows-sys = { version = "0.101", features = ["Win32_Foundation", "Win32_Globalization", "Win32_System_IO", "Win32_System_Ioctl"] }
 winreg = "0.56"
 
 [dev-dependencies]

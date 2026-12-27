@@ -2,6 +2,8 @@ use std::path::PathBuf;
 
 use serde::{Deserialize, Serialize};
 
+use crate::lang::{self, Lang, Text};
+
 #[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq, Eq)]
 #[serde(rename_all = "lowercase")]
 pub enum Kind {
@@ -59,8 +61,12 @@ pub struct Item {
     #[serde(default)]
     pub downloaded: u64,
     pub status: Status,
+    /// Deutsche Fassung. Sie bleibt ein einfacher Text, damit ältere Versionen die Liste
+    /// weiter lesen können.
     #[serde(default)]
     pub error: Option<String>,
+    #[serde(default)]
+    pub error_en: Option<String>,
     #[serde(default)]
     pub resumable: bool,
     #[serde(default)]
@@ -73,6 +79,20 @@ pub struct Item {
     pub added: u64,
     #[serde(default)]
     pub finished: Option<u64>,
+}
+
+impl Item {
+    pub fn set_error(&mut self, e: Option<Text>) {
+        (self.error, self.error_en) = e.map(|t| (t.de, t.en)).unzip();
+    }
+
+    /// Fehler in der eingestellten Sprache. Alte Einträge kennen nur die deutsche.
+    pub fn error_text(&self) -> Option<&str> {
+        match lang::current() {
+            Lang::En => self.error_en.as_deref().or(self.error.as_deref()),
+            Lang::De => self.error.as_deref(),
+        }
+    }
 }
 
 /// Auftrag für einen neuen Download (aus der Oberfläche oder dem Browser).
@@ -107,6 +127,8 @@ pub struct Settings {
     pub glass_strength: u32,
     pub accent: String,
     pub show_on_browser_add: bool,
+    /// "system", "de" oder "en"
+    pub language: String,
 }
 
 impl Default for Settings {
@@ -121,6 +143,7 @@ impl Default for Settings {
             glass_strength: 60,
             accent: "#4cc2ff".into(),
             show_on_browser_add: true,
+            language: "system".into(),
         }
     }
 }
@@ -132,6 +155,9 @@ impl Settings {
         self.glass_strength = self.glass_strength.min(100);
         if !["system", "light", "dark", "glass"].contains(&self.theme.as_str()) {
             self.theme = "glass".into();
+        }
+        if !["system", "de", "en"].contains(&self.language.as_str()) {
+            self.language = "system".into();
         }
         let hex = self.accent.strip_prefix('#').unwrap_or("");
         if hex.len() != 6 || !hex.bytes().all(|b| b.is_ascii_hexdigit()) {

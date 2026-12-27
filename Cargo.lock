@@ -1617,7 +1617,7 @@ dependencies = [
 
 [[package]]
 name = "glassload"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "dirs",
@@ -1634,7 +1634,7 @@ dependencies = [
 
 [[package]]
 name = "glassload-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "anyhow",
  "dirs",
