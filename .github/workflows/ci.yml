@@ -46,3 +46,22 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - name: Build
         run: cargo build --locked --release
+      - name: Start the app
+        shell: pwsh
+        env:
+          GLASSLOAD_DATA: ${{ runner.temp }}\glassload
+        run: |
+          New-Item -ItemType Directory -Force $env:GLASSLOAD_DATA | Out-Null
+          $app = Start-Process target\release\glassload.exe -PassThru
+          # ipc.json appears once window, tray icon and browser connection are ready.
+          foreach ($i in 1..30) {
+            Start-Sleep 1
+            $app.Refresh()
+            if ($app.HasExited) { throw "App ended with code $($app.ExitCode)" }
+            if ((Test-Path "$env:GLASSLOAD_DATA\ipc.json") -and $app.MainWindowTitle) { break }
+          }
+          Start-Sleep 3
+          $app.Refresh()
+          if ($app.HasExited -or $app.MainWindowTitle -ne "GlassLoad") { throw "Window did not open: '$($app.MainWindowTitle)'" }
+          "Window '$($app.MainWindowTitle)' is open"
+          Stop-Process $app
