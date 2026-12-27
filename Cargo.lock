@@ -1641,7 +1641,7 @@ dependencies = [
  "librqbit",
  "librqbit-core",
  "librqbit-sha1-wrapper",
- "parking_lot 0.12.5",
+ "parking_lot 0.13.0",
  "percent-encoding",
  "rand 0.10.5",
  "reqwest",
