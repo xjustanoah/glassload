@@ -10,7 +10,7 @@ publish = false
 [dependencies]
 anyhow = "1"
 dirs = "6"
-parking_lot = "0.12"
+parking_lot = "0.13"
 percent-encoding = "2"
 rand = "0.10"
 # native-tls nutzt unter Windows das eingebaute SChannel. Ohne ALPN bleibt es bei
